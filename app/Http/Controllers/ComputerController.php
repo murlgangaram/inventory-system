@@ -3,120 +3,211 @@
 namespace App\Http\Controllers;
 
 use App\Models\Computer;
+use App\Models\EquipmentAsset;
+use App\Models\Printer;
 use Illuminate\Http\Request;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\View\View;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Illuminate\View\View;
+use Illuminate\Pagination\LengthAwarePaginator;
 
 class ComputerController extends Controller
 {
+    private const STATUSES = ['Working', 'For Maintenance', 'For Checking', 'Retired'];
+
     public function index(Request $request): View
     {
-        $search = $request->input('search');
+        $search = trim((string) $request->query('search', ''));
+        $status = (string) $request->query('status', '');
+        $office = (string) $request->query('office', '');
+        $sort = (string) $request->query('sort', 'computer_name');
+        $direction = strtolower((string) $request->query('direction', 'asc'));
 
-        $computers = Computer::query()
-            ->when($search, function ($query, $search) {
-                $query->where(function ($q) use ($search) {
-                    $q->where('computer_name', 'ILIKE', "%{$search}%")
-                      ->orWhere('office', 'ILIKE', "%{$search}%")
-                      ->orWhere('brand', 'ILIKE', "%{$search}%")
-                      ->orWhere('model', 'ILIKE', "%{$search}%")
-                      ->orWhere('serial_number', 'ILIKE', "%{$search}%");
+        $sortable = ['computer_name', 'office', 'brand', 'model', 'serial_number', 'status'];
+        if (! in_array($sort, $sortable, true)) $sort = 'computer_name';
+        if (! in_array($direction, ['asc', 'desc'], true)) $direction = 'asc';
+        if ($status !== '' && ! in_array($status, self::STATUSES, true)) $status = '';
+
+        $query = Computer::query()->when($search !== '', function ($query) use ($search) {
+            $like = '%' . mb_strtolower($search) . '%';
+            $query->where(function ($q) use ($like) {
+                foreach (['computer_name', 'office', 'brand', 'model', 'serial_number', 'mac_address', 'cpu', 'ram', 'ssd', 'hd', 'status'] as $column) {
+                    $q->orWhereRaw('LOWER(COALESCE(' . $column . ', ?)) LIKE ?', ['', $like]);
+                }
+                $q->orWhereExists(function ($sub) use ($like) {
+                    $sub->selectRaw('1')
+                        ->from('equipment_assignments')
+                        ->join('employees', 'employees.id', '=', 'equipment_assignments.employee_id')
+                        ->whereColumn('equipment_assignments.equipment_id', 'computers.id')
+                        ->where('equipment_assignments.equipment_type', Computer::class)
+                        ->whereNull('equipment_assignments.returned_at')
+                        ->whereRaw('LOWER(COALESCE(employees.full_name, ?)) LIKE ?', ['', $like]);
+                });
+            });
+        })->when($status !== '', fn ($q) => $q->where('status', $status))
+          ->when($office !== '', fn ($q) => $q->where('office', $office));
+
+        $computers = (clone $query)->orderBy($sort, $direction)->paginate(10)->withQueryString();
+        $offices = Computer::query()->whereNotNull('office')->where('office', '<>', '')->pluck('office')
+            ->merge(Printer::query()->whereNotNull('office')->where('office', '<>', '')->pluck('office'))
+            ->merge(EquipmentAsset::query()->whereNotNull('office')->where('office', '<>', '')->pluck('office'))
+            ->unique()->sort()->values();
+        $stats = [
+            'total' => Computer::count() + Printer::count() + EquipmentAsset::count(),
+            'working' => Computer::where('status', 'Working')->count() + Printer::where('status', 'Working')->count() + EquipmentAsset::where('status', 'Working')->count(),
+            'maintenance' => Computer::where('status', 'For Maintenance')->count() + Printer::where('status', 'For Maintenance')->count() + EquipmentAsset::where('status', 'For Maintenance')->count(),
+            'checking' => Computer::where('status', 'For Checking')->count() + Printer::where('status', 'For Checking')->count() + EquipmentAsset::where('status', 'For Checking')->count(),
+            'retired' => Computer::where('status', 'Retired')->count() + Printer::where('status', 'Retired')->count() + EquipmentAsset::where('status', 'Retired')->count(),
+        ];
+
+        $otherEquipment = EquipmentAsset::query()
+            ->when($search !== '', function ($q) use ($search) {
+                $like = '%' . mb_strtolower($search) . '%';
+                $q->where(function ($sub) use ($like) {
+                    foreach (['equipment_name', 'equipment_type', 'office', 'brand', 'model', 'serial_number', 'capacity', 'memory_type', 'status'] as $column) {
+                        $sub->orWhereRaw('LOWER(COALESCE(' . $column . ', ?)) LIKE ?', ['', $like]);
+                    }
                 });
             })
-            ->orderBy('computer_name')
-            ->paginate(10)
-            ->withQueryString();
+            ->when($status !== '', fn ($q) => $q->where('status', $status))
+            ->when($office !== '', fn ($q) => $q->where('office', $office))
+            ->orderBy('equipment_type')->orderBy('equipment_name')->get();
 
-        return view('computers.index', compact('computers', 'search'));
+        $totalEquipmentCount = Computer::count() + Printer::count() + EquipmentAsset::count();
+
+        $otherEquipmentStats = [
+            'total' => EquipmentAsset::count(),
+            'working' => EquipmentAsset::where('status', 'Working')->count(),
+            'maintenance' => EquipmentAsset::where('status', 'For Maintenance')->count(),
+            'checking' => EquipmentAsset::where('status', 'For Checking')->count(),
+            'retired' => EquipmentAsset::where('status', 'Retired')->count(),
+        ];
+
+        $printerQuery = Printer::query()
+            ->when($search !== '', function ($q) use ($search) {
+                $like = '%' . mb_strtolower($search) . '%';
+                $q->where(function ($sub) use ($like) {
+                    foreach (['printer_name', 'office', 'brand', 'model', 'serial_number', 'status'] as $column) {
+                        $sub->orWhereRaw('LOWER(COALESCE(' . $column . ', ?)) LIKE ?', ['', $like]);
+                    }
+                    $sub->orWhereExists(function ($assignment) use ($like) {
+                        $assignment->selectRaw('1')->from('equipment_assignments')
+                            ->join('employees', 'employees.id', '=', 'equipment_assignments.employee_id')
+                            ->whereColumn('equipment_assignments.equipment_id', 'printers.id')
+                            ->where('equipment_assignments.equipment_type', Printer::class)
+                            ->whereNull('equipment_assignments.returned_at')
+                            ->whereRaw('LOWER(COALESCE(employees.full_name, ?)) LIKE ?', ['', $like]);
+                    });
+                });
+            })
+            ->when($status !== '', fn ($q) => $q->where('status', $status))
+            ->when($office !== '', fn ($q) => $q->where('office', $office));
+
+        $allRows = collect();
+        foreach ((clone $query)->get() as $item) {
+            $allRows->push(['kind' => 'Computer', 'name' => $item->computer_name, 'type' => 'computer', 'item' => $item]);
+        }
+        foreach ((clone $printerQuery)->get() as $item) {
+            $allRows->push(['kind' => 'Printer', 'name' => $item->printer_name, 'type' => 'printer', 'item' => $item]);
+        }
+        foreach ($otherEquipment as $item) {
+            $allRows->push(['kind' => $item->equipment_type, 'name' => $item->equipment_name, 'type' => strtolower($item->equipment_type), 'item' => $item]);
+        }
+
+        $allRows = $allRows->sortBy(function ($row) use ($sort) {
+            $item = $row['item'];
+            return match ($sort) {
+                'office' => strtolower((string) $item->office),
+                'brand' => strtolower((string) $item->brand),
+                'model' => strtolower((string) $item->model),
+                'serial_number' => strtolower((string) $item->serial_number),
+                'status' => strtolower((string) $item->status),
+                default => strtolower((string) $row['name']),
+            };
+        }, SORT_REGULAR, $direction === 'desc')->values();
+
+        $perPage = 10;
+        $page = LengthAwarePaginator::resolveCurrentPage();
+        $allEquipment = new LengthAwarePaginator(
+            $allRows->forPage($page, $perPage)->values(),
+            $allRows->count(),
+            $perPage,
+            $page,
+            ['path' => request()->url(), 'query' => request()->query()]
+        );
+
+        return view('computers.index', compact('computers', 'otherEquipment', 'otherEquipmentStats', 'allEquipment', 'totalEquipmentCount', 'search', 'status', 'office', 'offices', 'stats', 'sort', 'direction'));
     }
 
     public function store(Request $request): RedirectResponse
     {
+        $type = (string) $request->input('equipment_type', 'Computer');
+        $allowedTypes = ['Computer', 'Printer', 'Laptop', 'SSD', 'HDD', 'RAM', 'Monitor'];
+        if (! in_array($type, $allowedTypes, true)) {
+            return back()->withErrors(['equipment_type' => 'Please select a valid equipment type.'])->withInput();
+        }
+
+        if ($type === 'Printer') {
+            $validated = $request->validate([
+                'printer_name' => ['required', 'string', 'max:255'],
+                'office' => ['required', 'string', 'max:255'],
+                'brand' => ['nullable', 'string', 'max:255'],
+                'model' => ['nullable', 'string', 'max:255'],
+                'serial_number' => ['nullable', 'string', 'max:255', 'unique:printers,serial_number'],
+                'status' => ['required', Rule::in(self::STATUSES)],
+                'remarks' => ['nullable', 'string'],
+            ]);
+
+            Printer::create($validated);
+
+            return redirect()->route('computers.index')->with('success', 'Printer added successfully.');
+        }
+
+        if ($type === 'Computer') {
+            $validated = $request->validate([
+                'computer_name' => ['required', 'string', 'max:255'], 'office' => ['required', 'string', 'max:255'],
+                'ram' => ['nullable', 'string', 'max:100'], 'cpu' => ['nullable', 'string', 'max:255'],
+                'ssd' => ['nullable', 'string', 'max:100'], 'hd' => ['nullable', 'string', 'max:100'],
+                'brand' => ['nullable', 'string', 'max:255'], 'model' => ['nullable', 'string', 'max:255'],
+                'serial_number' => ['nullable', 'string', 'max:255', 'unique:computers,serial_number'],
+                'mac_address' => ['nullable', 'string', 'max:255', 'unique:computers,mac_address'],
+                'status' => ['required', Rule::in(self::STATUSES)], 'remarks' => ['nullable', 'string'],
+            ]);
+            Computer::create($validated);
+            return redirect()->route('computers.index')->with('success', 'Computer added successfully.');
+        }
+
         $validated = $request->validate([
-            'computer_name' => ['required', 'string', 'max:255'],
+            'equipment_name' => ['required', 'string', 'max:255'],
             'office' => ['required', 'string', 'max:255'],
-            'ram' => ['nullable', 'string', 'max:100'],
-            'cpu' => ['nullable', 'string', 'max:255'],
-            'ssd' => ['nullable', 'string', 'max:100'],
-            'hd' => ['nullable', 'string', 'max:100'],
-            'brand' => ['nullable', 'string', 'max:255'],
-            'model' => ['nullable', 'string', 'max:255'],
-            'serial_number' => [
-                'nullable',
-                'string',
-                'max:255',
-                'unique:computers,serial_number',
-            ],
-            'mac_address' => [
-                'nullable',
-                'string',
-                'max:255',
-                'unique:computers,mac_address',
-            ],
-            'status' => [
-                'required',
-                Rule::in(['Working', 'For Maintenance', 'For Checking', 'Retired']),
-            ],
-            'remarks' => ['nullable', 'string'],
+            'brand' => ['nullable', 'string', 'max:255'], 'model' => ['nullable', 'string', 'max:255'],
+            'serial_number' => ['nullable', 'string', 'max:255', 'unique:equipment_assets,serial_number'],
+            'capacity' => ['nullable', 'string', 'max:100'], 'interface' => ['nullable', 'string', 'max:100'],
+            'memory_type' => ['nullable', 'string', 'max:100'], 'speed' => ['nullable', 'string', 'max:100'],
+            'processor' => ['nullable', 'string', 'max:255'], 'laptop_ram' => ['nullable', 'string', 'max:100'],
+            'laptop_ssd' => ['nullable', 'string', 'max:100'], 'laptop_hd' => ['nullable', 'string', 'max:100'],
+            'screen_size' => ['nullable', 'string', 'max:100'], 'resolution' => ['nullable', 'string', 'max:100'],
+            'status' => ['required', Rule::in(self::STATUSES)], 'remarks' => ['nullable', 'string', 'max:2000'],
         ]);
+        $validated['equipment_type'] = $type;
+        EquipmentAsset::create($validated);
 
-        Computer::create($validated);
-
-        return redirect()
-            ->route('computers.index')
-            ->with('success', 'Computer added successfully.');
+        return redirect()->route('computers.index')->with('success', $type . ' added successfully.');
     }
 
     public function update(Request $request, Computer $computer): RedirectResponse
     {
         $validated = $request->validate([
-            'computer_name' => ['required', 'string', 'max:255'],
-            'office' => ['required', 'string', 'max:255'],
-            'ram' => ['nullable', 'string', 'max:100'],
-            'cpu' => ['nullable', 'string', 'max:255'],
-            'ssd' => ['nullable', 'string', 'max:100'],
-            'hd' => ['nullable', 'string', 'max:100'],
-            'brand' => ['nullable', 'string', 'max:255'],
-            'model' => ['nullable', 'string', 'max:255'],
-            'serial_number' => [
-                'nullable',
-                'string',
-                'max:255',
-                Rule::unique('computers', 'serial_number')->ignore($computer->id),
-            ],
-            'mac_address' => [
-                'nullable',
-                'string',
-                'max:255',
-                Rule::unique('computers', 'mac_address')->ignore($computer->id),
-            ],
-            'status' => [
-                'required',
-                Rule::in(['Working', 'For Maintenance', 'For Checking', 'Retired']),
-            ],
-            'remarks' => ['nullable', 'string'],
+            'computer_name' => ['required', 'string', 'max:255'], 'office' => ['required', 'string', 'max:255'],
+            'ram' => ['nullable', 'string', 'max:100'], 'cpu' => ['nullable', 'string', 'max:255'],
+            'ssd' => ['nullable', 'string', 'max:100'], 'hd' => ['nullable', 'string', 'max:100'],
+            'brand' => ['nullable', 'string', 'max:255'], 'model' => ['nullable', 'string', 'max:255'],
+            'serial_number' => ['nullable', 'string', 'max:255', Rule::unique('computers', 'serial_number')->ignore($computer->id)],
+            'mac_address' => ['nullable', 'string', 'max:255', Rule::unique('computers', 'mac_address')->ignore($computer->id)],
+            'status' => ['required', Rule::in(self::STATUSES)], 'remarks' => ['nullable', 'string'],
         ]);
-
         $computer->update($validated);
-
-        return redirect()
-            ->route('computers.index')
-            ->with('success', 'Computer updated successfully.');
-    }
-
-    public function destroy(Computer $computer): RedirectResponse
-    {
-        if ($computer->assignments()->exists()) {
-            return redirect()
-                ->route('computers.index')
-                ->with('error', 'Cannot delete this computer because assignment history exists.');
-        }
-
-        $computer->delete();
-
-        return redirect()
-            ->route('computers.index')
-            ->with('success', 'Computer deleted successfully.');
+        return redirect()->route('computers.index')->with('success', 'Computer updated successfully.');
     }
 }

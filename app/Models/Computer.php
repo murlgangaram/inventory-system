@@ -22,6 +22,16 @@ class Computer extends Model
         'remarks',
     ];
 
+    public function maintenanceRecords(): MorphMany
+    {
+        return $this->morphMany(MaintenanceRecord::class, 'equipment')->latest('reported_at');
+    }
+
+    public function transfers(): MorphMany
+    {
+        return $this->morphMany(EquipmentTransfer::class, 'equipment')->latest('transferred_at');
+    }
+
     // Assignment history for this computer
     public function assignments(): MorphMany
     {

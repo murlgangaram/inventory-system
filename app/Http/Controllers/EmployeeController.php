@@ -16,10 +16,10 @@ class EmployeeController extends Controller
         $employees = Employee::query()
             ->when($search, function ($query, $search) {
                 $query->where(function ($q) use ($search) {
-                    $q->where('user_id_number', 'ILIKE', "%{$search}%")
-                      ->orWhere('full_name', 'ILIKE', "%{$search}%")
-                      ->orWhere('position', 'ILIKE', "%{$search}%")
-                      ->orWhere('office', 'ILIKE', "%{$search}%");
+                    $q->where('user_id_number', 'LIKE', "%{$search}%")
+                      ->orWhere('full_name', 'LIKE', "%{$search}%")
+                      ->orWhere('position', 'LIKE', "%{$search}%")
+                      ->orWhere('office', 'LIKE', "%{$search}%");
                 });
             })
             ->orderBy('full_name')

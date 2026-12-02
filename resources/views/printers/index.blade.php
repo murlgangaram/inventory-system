@@ -63,6 +63,7 @@
             border: 1px solid var(--line);
             border-radius: 12px;
             padding: 25px;
+            box-shadow: 0 4px 18px rgba(23, 32, 51, .04);
         }
 
         .search-box {
@@ -147,34 +148,67 @@
         </div>
     @endif
 
+
+    <div class="row g-3 mb-4">
+        <div class="col-6 col-xl"><div class="content-card h-100"><div class="text-secondary small">Total Printers</div><div class="fs-3 fw-bold">{{ number_format($stats['total']) }}</div></div></div>
+        <div class="col-6 col-xl"><div class="content-card h-100"><div class="text-secondary small">Working</div><div class="fs-3 fw-bold text-success">{{ number_format($stats['working']) }}</div></div></div>
+        <div class="col-6 col-xl"><div class="content-card h-100"><div class="text-secondary small">For Maintenance</div><div class="fs-3 fw-bold text-warning">{{ number_format($stats['maintenance']) }}</div></div></div>
+        <div class="col-6 col-xl"><div class="content-card h-100"><div class="text-secondary small">For Checking</div><div class="fs-3 fw-bold text-info">{{ number_format($stats['checking']) }}</div></div></div>
+        <div class="col-6 col-xl"><div class="content-card h-100"><div class="text-secondary small">Retired</div><div class="fs-3 fw-bold text-secondary">{{ number_format($stats['retired']) }}</div></div></div>
+    </div>
+
     <div class="content-card">
 
-        <form method="GET" action="{{ route('printers.index') }}" class="mb-4">
-            <div class="input-group search-box">
-                <input
-                    type="text"
-                    name="search"
-                    class="form-control"
-                    placeholder="Search printer, office, brand..."
-                    value="{{ $search }}"
-                >
-                <button class="btn btn-outline-primary">Search</button>
 
-                @if($search)
-                    <a href="{{ route('printers.index') }}" class="btn btn-outline-secondary">Clear</a>
-                @endif
+        <div class="d-flex flex-wrap gap-2 mb-3">
+            <a class="btn btn-sm btn-primary" href="{{ route('computers.index') }}">Computers</a>
+            <a class="btn btn-sm btn-outline-primary" href="{{ route('printers.index') }}">Printers</a>
+        </div>
+
+        <form method="GET" action="{{ route('printers.index') }}" class="row g-2 align-items-end mb-4">
+            <div class="col-12 col-lg-5">
+                <label class="form-label small fw-semibold">Search equipment</label>
+                <input type="text" name="search" class="form-control"
+                       placeholder="Name, brand, model, serial number, office, assigned employee..."
+                       value="{{ $search }}">
             </div>
+            <div class="col-6 col-lg-3">
+                <label class="form-label small fw-semibold">Office</label>
+                <select name="office" class="form-select">
+                    <option value="">All offices</option>
+                    @foreach($offices as $officeOption)
+                        <option value="{{ $officeOption }}" @selected($office === $officeOption)>{{ $officeOption }}</option>
+                    @endforeach
+                </select>
+            </div>
+            <div class="col-6 col-lg-2">
+                <label class="form-label small fw-semibold">Status</label>
+                <select name="status" class="form-select">
+                    <option value="">All statuses</option>
+                    @foreach(['Working', 'For Maintenance', 'For Checking', 'Retired'] as $statusOption)
+                        <option value="{{ $statusOption }}" @selected($status === $statusOption)>{{ $statusOption }}</option>
+                    @endforeach
+                </select>
+            </div>
+            <div class="col-6 col-lg-1 d-grid"><button class="btn btn-primary">Filter</button></div>
+            <div class="col-6 col-lg-1 d-grid"><a href="{{ route('printers.index') }}" class="btn btn-outline-secondary">Reset</a></div>
         </form>
+
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <span class="text-secondary small">Showing {{ $printers->firstItem() ?? 0 }}–{{ $printers->lastItem() ?? 0 }} of {{ $printers->total() }} records</span>
+            <span class="text-secondary small">10 records per page</span>
+        </div>
 
         <div class="table-responsive">
             <table class="table table-hover align-middle">
                 <thead>
                     <tr>
-                        <th>PRINTER NAME</th>
-                        <th>OFFICE</th>
+                        <th><a class="text-decoration-none text-reset" href="{{ request()->fullUrlWithQuery(['sort' => 'printer_name', 'direction' => ($sort === 'printer_name' && $direction === 'asc') ? 'desc' : 'asc']) }}">PRINTER NAME ↕</a></th>
+                        <th><a class="text-decoration-none text-reset" href="{{ request()->fullUrlWithQuery(['sort' => 'office', 'direction' => ($sort === 'office' && $direction === 'asc') ? 'desc' : 'asc']) }}">OFFICE ↕</a></th>
                         <th>BRAND / MODEL</th>
-                        <th>SERIAL NUMBER</th>
-                        <th>STATUS</th>
+                        <th><a class="text-decoration-none text-reset" href="{{ request()->fullUrlWithQuery(['sort' => 'serial_number', 'direction' => ($sort === 'serial_number' && $direction === 'asc') ? 'desc' : 'asc']) }}">SERIAL NUMBER ↕</a></th>
+                        <th>ASSIGNED USER</th>
+                        <th><a class="text-decoration-none text-reset" href="{{ request()->fullUrlWithQuery(['sort' => 'status', 'direction' => ($sort === 'status' && $direction === 'asc') ? 'desc' : 'asc']) }}">STATUS ↕</a></th>
                         <th>REMARKS</th>
                         <th>ACTIONS</th>
                     </tr>
@@ -187,12 +221,20 @@
                             <td>{{ $printer->office }}</td>
                             <td>{{ $printer->brand }} {{ $printer->model }}</td>
                             <td>{{ $printer->serial_number ?: '—' }}</td>
+                            <td>{{ optional($printer->activeAssignments()->with('employee')->first()?->employee)->full_name ?? '—' }}</td>
                             <td>
-                                <span class="status">{{ $printer->status }}</span>
+                                <span class="badge rounded-pill
+                                    @class([
+                                        'text-bg-success' => $printer->status === 'Working',
+                                        'text-bg-warning' => $printer->status === 'For Maintenance',
+                                        'text-bg-info' => $printer->status === 'For Checking',
+                                        'text-bg-secondary' => $printer->status === 'Retired',
+                                    ])">{{ $printer->status }}</span>
                             </td>
                             <td>{{ $printer->remarks ?: '—' }}</td>
 
                             <td class="text-nowrap">
+                                <a href="{{ route('equipment.show', ['type' => 'printer', 'equipmentId' => $printer->id]) }}" class="btn btn-sm btn-outline-secondary">View</a>
                                 <button
                                     type="button"
                                     class="btn btn-sm btn-outline-primary edit-printer"
@@ -210,24 +252,11 @@
                                     Edit
                                 </button>
 
-                                <form
-                                    method="POST"
-                                    action="{{ route('printers.destroy', $printer) }}"
-                                    class="d-inline"
-                                    onsubmit="return confirm('Are you sure you want to delete this printer?')"
-                                >
-                                    @csrf
-                                    @method('DELETE')
-
-                                    <button type="submit" class="btn btn-sm btn-outline-danger">
-                                        Delete
-                                    </button>
-                                </form>
                             </td>
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="7" class="text-center text-secondary py-5">
+                            <td colspan="8" class="text-center text-secondary py-5">
                                 No printer records found.
                             </td>
                         </tr>
