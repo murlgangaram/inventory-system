@@ -159,8 +159,7 @@
     <h5>Inventory System</h5>
 
     <a href="{{ route('employees.index') }}">Employee Record</a>
-    <a href="{{ route('computers.index') }}">Computer Record</a>
-    <a href="{{ route('printers.index') }}">Printer Record</a>
+    <a href="{{ route('computers.index') }}">Equipment Record</a>
     <a href="{{ route('assignments.index') }}" class="active">Equipment Assignment</a>
 </aside>
 

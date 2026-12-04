@@ -22,6 +22,15 @@ class Computer extends Model
         'remarks',
     ];
 
+    protected static function booted(): void
+    {
+        static::created(function (self $equipment): void {
+            $equipment->forceFill([
+                'asset_tag' => sprintf('IT-CMP-%s-%06d', $equipment->created_at?->format('Y') ?? now()->format('Y'), $equipment->getKey()),
+            ])->saveQuietly();
+        });
+    }
+
     public function maintenanceRecords(): MorphMany
     {
         return $this->morphMany(MaintenanceRecord::class, 'equipment')->latest('reported_at');

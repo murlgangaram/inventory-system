@@ -218,15 +218,6 @@
     )->count();
 
     $totalMaintenance = $computersMaintenance + $printersMaintenance;
-
-    // Recent assignments
-    $recentAssignments = \App\Models\Assignment::with([
-        'employee',
-        'equipment'
-    ])
-        ->latest()
-        ->take(8)
-        ->get();
 @endphp
 
 <aside class="sidebar">
@@ -234,9 +225,7 @@
 
     <a href="{{ url('/') }}" class="active">Dashboard</a>
     <a href="{{ route('employees.index') }}">Employee Record</a>
-    <a href="{{ route('computers.index') }}">Computer Record</a>
-    <a href="{{ route('printers.index') }}">Printer Record</a>
-    <a href="{{ route('assignments.index') }}">Equipment Assignment</a>
+    <a href="{{ route('computers.index') }}">Equipment Record</a>
 </aside>
 
 <main class="main-content">
@@ -245,7 +234,7 @@
     <div class="mb-4">
         <h2 class="page-title">Dashboard</h2>
         <p class="page-description">
-            Overview of your office equipment inventory and assignments.
+            Overview of your office equipment inventory and current availability.
         </p>
     </div>
 
@@ -329,94 +318,6 @@
 
     </div>
 
-    <!-- Recent Assignments -->
-    <section class="content-card mb-4">
-
-        <div class="d-flex justify-content-between align-items-center mb-3">
-            <h5 class="section-title mb-0">Recent Equipment Assignments</h5>
-
-            <a href="{{ route('assignments.index') }}"
-               class="btn btn-sm btn-outline-primary">
-                View All
-            </a>
-        </div>
-
-        <div class="table-responsive">
-            <table class="table table-hover">
-                <thead>
-                    <tr>
-                        <th>EMPLOYEE</th>
-                        <th>EQUIPMENT TYPE</th>
-                        <th>EQUIPMENT</th>
-                        <th>ASSIGNED DATE</th>
-                        <th>RETURNED DATE</th>
-                        <th>STATUS</th>
-                    </tr>
-                </thead>
-
-                <tbody>
-                    @forelse($recentAssignments as $assignment)
-                        <tr>
-                            <td>
-                                @if($assignment->employee)
-                                    <strong>
-                                        {{ $assignment->employee->full_name }}
-                                    </strong>
-                                    <div class="text-muted small">
-                                        {{ $assignment->employee->user_id_number }}
-                                    </div>
-                                @else
-                                    Employee unavailable
-                                @endif
-                            </td>
-
-                            <td>
-                                {{ class_basename($assignment->equipment_type) }}
-                            </td>
-
-                            <td>
-                                @if($assignment->equipment instanceof \App\Models\Computer)
-                                    {{ $assignment->equipment->computer_name }}
-                                @elseif($assignment->equipment instanceof \App\Models\Printer)
-                                    {{ $assignment->equipment->printer_name }}
-                                @else
-                                    Equipment #{{ $assignment->equipment_id }}
-                                @endif
-                            </td>
-
-                            <td>
-                                {{ $assignment->assigned_at?->format('M d, Y') }}
-                            </td>
-
-                            <td>
-                                {{ $assignment->returned_at?->format('M d, Y') ?? '—' }}
-                            </td>
-
-                            <td>
-                                @if(is_null($assignment->returned_at))
-                                    <span class="status-badge status-assigned">
-                                        Assigned
-                                    </span>
-                                @else
-                                    <span class="status-badge status-returned">
-                                        Returned
-                                    </span>
-                                @endif
-                            </td>
-                        </tr>
-                    @empty
-                        <tr>
-                            <td colspan="6" class="text-center text-muted py-4">
-                                No equipment assignments recorded yet.
-                            </td>
-                        </tr>
-                    @endforelse
-                </tbody>
-            </table>
-        </div>
-
-    </section>
-
     <!-- Quick Access -->
     <section class="content-card">
         <h5 class="section-title mb-3">Quick Access</h5>
@@ -448,15 +349,7 @@
                     </div>
                     <span>→</span>
                 </a>
-
-                <a href="{{ route('assignments.index') }}" class="quick-link">
-                    <div>
-                        <strong>Equipment Assignment</strong>
-                        <div><small>Assign and return equipment</small></div>
-                    </div>
-                    <span>→</span>
-                </a>
-            </div>
+</div>
         </div>
     </section>
 

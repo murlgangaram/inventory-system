@@ -4,7 +4,6 @@ namespace App\Http\Controllers;
 
 use App\Models\Computer;
 use App\Models\Printer;
-use App\Models\Assignment;
 use Illuminate\Http\Request;
 
 class ReportController extends Controller
@@ -19,18 +18,10 @@ class ReportController extends Controller
         $printers = Printer::orderBy('office')
             ->get();
 
-        $assignments = Assignment::with([
-            'employee',
-            'equipment'
-        ])
-            ->latest()
-            ->get();
-
         return view('reports.index', compact(
             'type',
             'computers',
-            'printers',
-            'assignments'
+            'printers'
         ));
     }
 }

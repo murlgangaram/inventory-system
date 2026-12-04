@@ -1,0 +1,20 @@
+Inventory System UI update - December 4, 2026
+
+Changes:
+- Removed the Equipment Assignment navigation item from all sidebars.
+- Removed the standalone Equipment Assignment page and its assignment-history table.
+- Removed assignment-history listings from the dashboard and employee profile.
+- Removed the assignment-history report option; assignment and return history is displayed in each equipment's Equipment History section only.
+- Kept the assignment/return/transfer workflows inside the Manage Equipment History modal on the equipment details page.
+- Kept the current assignment summary on the equipment details page and current assigned equipment on the employee profile.
+- Legacy GET /assignments now redirects to the Equipment Record instead of opening a separate page.
+
+Apply:
+1. Back up your existing project.
+2. Replace the matching app/, resources/, and routes/ files with the files in this package.
+3. Keep your existing .env, database files, and uploaded storage files.
+4. Run: php artisan optimize:clear
+
+Validation:
+- php artisan route:list completed successfully; the standalone assignments.index route is no longer registered.
+- php artisan view:cache could not be completed in this environment because the PHP DOM extension (DOMDocument) is unavailable.

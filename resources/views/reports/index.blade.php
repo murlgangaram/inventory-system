@@ -58,10 +58,8 @@
     <h4>Inventory System</h4>
     <a href="{{ url('/') }}">Dashboard</a>
     <a href="{{ route('employees.index') }}">Employee Record</a>
-    <a href="{{ route('computers.index') }}">Computer Record</a>
-    <a href="{{ route('printers.index') }}">Printer Record</a>
-    <a href="{{ route('assignments.index') }}">Equipment Assignment</a>
-    <a href="{{ route('reports.index') }}" class="active">Reports</a>
+    <a href="{{ route('computers.index') }}">Equipment Record</a>
+<a href="{{ route('reports.index') }}" class="active">Reports</a>
 </div>
 
 <div class="main">
@@ -81,7 +79,6 @@
             <select name="type" class="form-select" style="max-width:280px">
                 <option value="computers" {{ $type == 'computers' ? 'selected' : '' }}>Computer Inventory</option>
                 <option value="printers" {{ $type == 'printers' ? 'selected' : '' }}>Printer Inventory</option>
-                <option value="assignments" {{ $type == 'assignments' ? 'selected' : '' }}>Employee Assignment</option>
             </select>
             <button class="btn btn-primary">View Report</button>
         </form>
@@ -149,41 +146,6 @@
                         </tr>
                     @empty
                         <tr><td colspan="6" class="text-center">No printer records found.</td></tr>
-                    @endforelse
-                    </tbody>
-                </table>
-            </div>
-
-        @elseif($type == 'assignments')
-            <h5 class="mb-3">Employee Assignment Report</h5>
-            <div class="table-responsive">
-                <table class="table table-bordered table-striped">
-                    <thead class="table-dark">
-                        <tr>
-                            <th>Employee</th>
-                            <th>Equipment Type</th>
-                            <th>Equipment</th>
-                            <th>Assigned Date</th>
-                            <th>Returned Date</th>
-                            <th>Status</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                    @forelse($assignments as $assignment)
-                        <tr>
-                            <td>{{ $assignment->employee?->full_name ?? 'Employee unavailable' }}</td>
-                            <td>{{ class_basename($assignment->equipment_type) }}</td>
-                            <td>
-                                {{ $assignment->equipment?->computer_name
-                                    ?? $assignment->equipment?->printer_name
-                                    ?? 'Equipment unavailable' }}
-                            </td>
-                            <td>{{ $assignment->assigned_at?->format('M d, Y') }}</td>
-                            <td>{{ $assignment->returned_at?->format('M d, Y') ?? '-' }}</td>
-                            <td>{{ $assignment->returned_at ? 'Returned' : 'Assigned' }}</td>
-                        </tr>
-                    @empty
-                        <tr><td colspan="6" class="text-center">No assignment records found.</td></tr>
                     @endforelse
                     </tbody>
                 </table>

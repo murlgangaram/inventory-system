@@ -53,6 +53,7 @@ class EquipmentController extends Controller
     {
         $equipment = $this->findEquipment($type, $equipmentId);
         $validated = $request->validate([
+            'history_action' => ['required', Rule::in(['maintenance'])],
             'reported_at' => ['required', 'date'],
             'issue' => ['required', 'string', 'max:2000'],
             'action_taken' => ['nullable', 'string', 'max:2000'],
@@ -76,6 +77,34 @@ class EquipmentController extends Controller
             ->with('success', 'Maintenance record added successfully.');
     }
 
+    /** Assign equipment to an employee from its equipment profile. */
+    public function storeAssignmentActivity(Request $request, string $type, int $equipmentId): RedirectResponse
+    {
+        $equipment = $this->findEquipment($type, $equipmentId);
+
+        $validated = $request->validate([
+            'history_action' => ['required', Rule::in(['assignment'])],
+            'employee_id' => ['required', 'integer', 'exists:employees,id'],
+            'assigned_at' => ['required', 'date'],
+            'remarks' => ['nullable', 'string', 'max:2000'],
+        ]);
+
+        if ($equipment->activeAssignments()->exists()) {
+            return back()->withInput()->withErrors([
+                'employee_id' => 'This equipment is already assigned. Return the current assignment before assigning it to another employee.',
+            ]);
+        }
+
+        $equipment->assignments()->create([
+            'employee_id' => $validated['employee_id'],
+            'assigned_at' => $validated['assigned_at'],
+            'remarks' => $validated['remarks'] ?? null,
+        ]);
+
+        return redirect()->route('equipment.show', ['type' => strtolower($type), 'equipmentId' => $equipmentId])
+            ->with('success', 'Equipment assignment saved successfully.');
+    }
+
     /** Record an office transfer and optionally reassign the equipment. */
     public function storeTransfer(Request $request, string $type, int $equipmentId): RedirectResponse
     {
@@ -83,6 +112,7 @@ class EquipmentController extends Controller
         $activeAssignment = $equipment->assignments()->whereNull('returned_at')->first();
 
         $validated = $request->validate([
+            'history_action' => ['required', Rule::in(['transfer'])],
             'to_office' => ['required', 'string', 'max:255', Rule::notIn([$equipment->office])],
             'transferred_at' => ['required', 'date'],
             // Leave blank to keep the current assigned employee.

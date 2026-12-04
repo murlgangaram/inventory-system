@@ -171,7 +171,7 @@
 
     <div class="sidebar-label">Main Menu</div>
 
-    <a href="{{ url('/') }}">Dashboard</a>
+    {{-- <a href="{{ url('/') }}">Dashboard</a> --}}
 
     <a href="{{ route('computers.index') }}">
         Equipment Record

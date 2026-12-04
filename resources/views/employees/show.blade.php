@@ -267,66 +267,6 @@
         </div>
     </div>
 
-    <!-- ASSIGNMENT HISTORY -->
-    <div class="content-card">
-
-        <h5 class="section-title mb-3">Equipment Assignment History</h5>
-
-        <div class="table-responsive">
-            <table class="table table-hover">
-
-                <thead>
-                    <tr>
-                        <th>EQUIPMENT TYPE</th>
-                        <th>ASSIGNED DATE</th>
-                        <th>RETURNED DATE</th>
-                        <th>REMARKS</th>
-                        <th>STATUS</th>
-                    </tr>
-                </thead>
-
-                <tbody>
-                    @forelse($employee->assignments as $assignment)
-                        @php
-                            $type = class_basename($assignment->equipment_type);
-                        @endphp
-
-                        <tr>
-                            <td>{{ $type }}</td>
-
-                            <td>
-                                {{ $assignment->assigned_at?->format('M d, Y') ?? '—' }}
-                            </td>
-
-                            <td>
-                                {{ $assignment->returned_at?->format('M d, Y') ?? '—' }}
-                            </td>
-
-                            <td>
-                                {{ $assignment->remarks ?: '—' }}
-                            </td>
-
-                            <td>
-                                @if($assignment->returned_at)
-                                    <span class="badge bg-secondary">Returned</span>
-                                @else
-                                    <span class="badge bg-success">Assigned</span>
-                                @endif
-                            </td>
-                        </tr>
-
-                    @empty
-                        <tr>
-                            <td colspan="5" class="text-center text-secondary py-4">
-                                No assignment history found.
-                            </td>
-                        </tr>
-                    @endforelse
-                </tbody>
-
-            </table>
-        </div>
-    </div>
 
 </main>
 

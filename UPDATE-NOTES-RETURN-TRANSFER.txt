@@ -1,0 +1,10 @@
+Manage Equipment History update
+
+1. The Activity Type selector now starts with a required "Select an activity" placeholder.
+2. When equipment has an active employee assignment, the first action is labeled "Return Equipment". Otherwise it is labeled "Manage Assignments".
+3. Transfer Equipment remains a separate action. Only the selected action panel is enabled, so hidden required fields do not block form submission.
+4. Return submissions close the active equipment assignment (returned_at), which removes the employee from the current assignment display and adds a Returned entry to Equipment History. The equipment becomes Available unless it is Under Maintenance, Under Inspection, or Retired.
+5. Transfer submissions continue to update the equipment's current office and add a transfer history record. The history employee column now displays the previous and new employee when reassigned.
+6. Controllers validate the activity marker sent by each form.
+
+The project is still using its existing Laravel database/models and routes. No database migration is required for these changes.
