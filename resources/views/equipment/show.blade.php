@@ -11,6 +11,7 @@
 <body>
 <aside class="sidebar">
     <h5 class="fw-bold mb-4">Inventory System</h5>
+      <a href="{{ route('dashboard') }}">Dashboard</a>
       <a href="{{ route('computers.index') }}" class="{{ $equipmentType === 'computer' ? 'active' : '' }}">Equipment Record</a>
     {{-- <a href="{{ route('employees.index') }}">Employee Record</a> --}}
 </aside>
@@ -43,6 +44,41 @@
             @endif
             <div class="col-12"><div class="label">Remarks</div><div class="value mb-0">{{ $equipment->remarks ?: '—' }}</div></div>
         </div>
+    </section>
+
+    @php
+        $warrantyDate = $equipment->warranty_expiration_date;
+        $warrantyStatus = !$warrantyDate ? 'Not recorded' : ($warrantyDate->lt(now()->startOfDay()) ? 'Expired' : (now()->startOfDay()->diffInDays($warrantyDate, false) <= 30 ? 'Expiring Soon' : 'Active'));
+        $warrantyBadge = $warrantyStatus === 'Active' ? 'text-bg-success' : (in_array($warrantyStatus, ['Expired', 'Expiring Soon']) ? 'text-bg-warning' : 'text-bg-secondary');
+    @endphp
+    <section class="panel" id="purchase-warranty">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+            <h5 class="section-title mb-0">Purchase and Warranty Information</h5>
+            <span class="badge {{ $warrantyBadge }}">Warranty: {{ $warrantyStatus }}</span>
+        </div>
+        <div class="row g-3 mb-3">
+            <div class="col-md-3"><div class="label">Purchase Date</div><div class="value">{{ $equipment->purchase_date?->format('M d, Y') ?? '—' }}</div></div>
+            <div class="col-md-3"><div class="label">Supplier / Vendor</div><div class="value">{{ $equipment->supplier ?: '—' }}</div></div>
+            <div class="col-md-3"><div class="label">Purchase Price</div><div class="value">{{ $equipment->purchase_price !== null ? '₱'.number_format((float) $equipment->purchase_price, 2) : '—' }}</div></div>
+            <div class="col-md-3"><div class="label">Warranty Expiration</div><div class="value">{{ $warrantyDate?->format('M d, Y') ?? '—' }}</div></div>
+            @if($equipment->invoice_path)
+                <div class="col-12"><div class="label">Invoice / Receipt</div><a href="{{ \Illuminate\Support\Facades\Storage::disk('public')->url($equipment->invoice_path) }}" target="_blank" rel="noopener">View or download attachment</a></div>
+            @else
+                <div class="col-12"><div class="label">Invoice / Receipt</div><div class="value">No attachment uploaded</div></div>
+            @endif
+        </div>
+        <form method="POST" action="{{ route('equipment.purchase-warranty.update', ['type' => $equipmentType, 'equipmentId' => $equipment->id]) }}" enctype="multipart/form-data">
+            @csrf
+            @method('PUT')
+            <div class="row g-3">
+                <div class="col-md-3"><label class="form-label">Purchase Date</label><input type="date" name="purchase_date" class="form-control" value="{{ old('purchase_date', $equipment->purchase_date?->format('Y-m-d')) }}"></div>
+                <div class="col-md-3"><label class="form-label">Supplier / Vendor</label><input type="text" name="supplier" class="form-control" maxlength="255" value="{{ old('supplier', $equipment->supplier) }}" placeholder="Enter supplier or vendor"></div>
+                <div class="col-md-3"><label class="form-label">Purchase Price (₱)</label><input type="number" name="purchase_price" class="form-control" min="0" step="0.01" value="{{ old('purchase_price', $equipment->purchase_price) }}" placeholder="0.00"></div>
+                <div class="col-md-3"><label class="form-label">Warranty Expiration</label><input type="date" name="warranty_expiration_date" class="form-control" value="{{ old('warranty_expiration_date', $equipment->warranty_expiration_date?->format('Y-m-d')) }}"></div>
+                <div class="col-md-8"><label class="form-label">Invoice / Receipt (PDF, JPG, PNG; max 10 MB)</label><input type="file" name="invoice" class="form-control" accept=".pdf,.jpg,.jpeg,.png"></div>
+                <div class="col-md-4 d-flex align-items-end"><button type="submit" class="btn btn-primary w-100">Save Purchase Information</button></div>
+            </div>
+        </form>
     </section>
 
     <section class="panel" id="asset-qr">

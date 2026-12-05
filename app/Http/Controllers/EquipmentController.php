@@ -9,6 +9,7 @@ use App\Models\Printer;
 use App\Models\EquipmentAsset;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use Illuminate\Http\RedirectResponse;
@@ -47,6 +48,37 @@ class EquipmentController extends Controller
             'activeAssignment' => $activeAssignment,
             'employees' => Employee::orderBy('full_name')->get(),
         ]);
+    }
+
+    /** Update purchase, warranty and invoice details for any equipment type. */
+    public function updatePurchaseWarranty(Request $request, string $type, int $equipmentId): RedirectResponse
+    {
+        $equipment = $this->findEquipment($type, $equipmentId);
+
+        $validated = $request->validate([
+            'purchase_date' => ['nullable', 'date'],
+            'supplier' => ['nullable', 'string', 'max:255'],
+            'purchase_price' => ['nullable', 'numeric', 'min:0', 'max:9999999999.99'],
+            'warranty_expiration_date' => ['nullable', 'date'],
+            'invoice' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:10240'],
+        ]);
+
+        unset($validated['invoice']);
+
+        if ($request->hasFile('invoice')) {
+            $newPath = $request->file('invoice')->store('equipment-invoices', 'public');
+            if ($equipment->invoice_path) {
+                Storage::disk('public')->delete($equipment->invoice_path);
+            }
+            $validated['invoice_path'] = $newPath;
+        }
+
+        $equipment->update($validated);
+
+        return redirect()->route('equipment.show', [
+            'type' => strtolower($type),
+            'equipmentId' => $equipmentId,
+        ])->with('success', 'Purchase and warranty information updated successfully.');
     }
 
     public function storeMaintenance(Request $request, string $type, int $equipmentId): RedirectResponse

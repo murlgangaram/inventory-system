@@ -218,12 +218,34 @@
     )->count();
 
     $totalMaintenance = $computersMaintenance + $printersMaintenance;
+
+
+    // Combined analytics across computers, printers and individually tracked assets.
+    $computerRows = \App\Models\Computer::all();
+    $printerRows = \App\Models\Printer::all();
+    $assetRows = \App\Models\EquipmentAsset::all();
+    $allEquipment = $computerRows->concat($printerRows)->concat($assetRows);
+    $analyticsTotal = $allEquipment->count();
+    $analyticsWorking = $allEquipment->where('status', 'Working')->count();
+    $analyticsMaintenance = $allEquipment->where('status', 'For Maintenance')->count();
+    $analyticsRetired = $allEquipment->where('status', 'Retired')->count();
+    $analyticsAssigned = $computerRows->sum(fn ($item) => $item->activeAssignments()->count())
+        + $printerRows->sum(fn ($item) => $item->activeAssignments()->count())
+        + $assetRows->sum(fn ($item) => $item->activeAssignments()->count());
+    $analyticsAvailable = $allEquipment->filter(fn ($item) => $item->status !== 'Retired' && $item->status !== 'For Maintenance')
+        ->count() - $analyticsAssigned;
+    $analyticsAvailable = max(0, $analyticsAvailable);
+    $equipmentByOffice = $allEquipment->groupBy(fn ($item) => $item->office ?: 'Not specified')
+        ->map(fn ($items) => $items->count())->sortDesc();
+    $retiredByOffice = $allEquipment->where('status', 'Retired')
+        ->groupBy(fn ($item) => $item->office ?: 'Not specified')
+        ->map(fn ($items) => $items->count())->sortDesc();
 @endphp
 
 <aside class="sidebar">
     <h5>Inventory System</h5>
 
-    <a href="{{ url('/') }}" class="active">Dashboard</a>
+    <a href="{{ route('dashboard') }}" class="active">Dashboard</a>
     <a href="{{ route('employees.index') }}">Employee Record</a>
     <a href="{{ route('computers.index') }}">Equipment Record</a>
 </aside>
@@ -317,6 +339,62 @@
         </div>
 
     </div>
+
+    <!-- Equipment Analytics -->
+    <section class="content-card mb-4">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+            <div><h5 class="section-title mb-1">Equipment Analytics</h5><small class="text-muted">Live summaries from all registered equipment records.</small></div>
+            <a href="{{ route('computers.index') }}" class="btn btn-sm btn-outline-primary">View Equipment Records</a>
+        </div>
+        <div class="row g-3 mb-4">
+            @foreach([
+                ['Total Equipment', $analyticsTotal, 'primary'],
+                ['Working', $analyticsWorking, 'success'],
+                ['Under Maintenance', $analyticsMaintenance, 'warning'],
+                ['Retired', $analyticsRetired, 'secondary'],
+                ['Assigned', $analyticsAssigned, 'info'],
+                ['Available', $analyticsAvailable, 'dark'],
+            ] as [$label, $value, $tone])
+                <div class="col-6 col-md-4 col-xl-2">
+                    <div class="stat-card p-3">
+                        <div class="small text-muted mb-2">{{ $label }}</div>
+                        <div class="fs-3 fw-bold text-{{ $tone }}">{{ $value }}</div>
+                    </div>
+                </div>
+            @endforeach
+        </div>
+        <div class="row g-4">
+            <div class="col-lg-6">
+                <h6 class="fw-bold mb-3">Total Equipment by Office</h6>
+                @forelse($equipmentByOffice as $officeName => $officeCount)
+                    @php $officePercent = $analyticsTotal > 0 ? ($officeCount / $analyticsTotal) * 100 : 0; @endphp
+                    <div class="mb-3">
+                        <div class="d-flex justify-content-between small mb-1"><span>{{ $officeName }}</span><strong>{{ $officeCount }}</strong></div>
+                        <div class="progress" style="height:9px"><div class="progress-bar" role="progressbar" style="width: {{ $officePercent }}%" aria-valuenow="{{ $officePercent }}" aria-valuemin="0" aria-valuemax="100"></div></div>
+                    </div>
+                @empty
+                    <p class="text-muted small">No equipment records available.</p>
+                @endforelse
+            </div>
+            <div class="col-lg-6">
+                <h6 class="fw-bold mb-3">Retired Equipment Summary</h6>
+                @forelse($retiredByOffice as $officeName => $retiredCount)
+                    <div class="d-flex justify-content-between border-bottom py-2 small"><span>{{ $officeName }}</span><strong>{{ $retiredCount }}</strong></div>
+                @empty
+                    <p class="text-muted small">No retired equipment recorded.</p>
+                @endforelse
+                <h6 class="fw-bold mt-4 mb-2">Equipment Status</h6>
+                <div class="d-flex flex-wrap gap-2">
+                    <span class="badge text-bg-success">Working: {{ $analyticsWorking }}</span>
+                    <span class="badge text-bg-warning">Maintenance: {{ $analyticsMaintenance }}</span>
+                    <span class="badge text-bg-secondary">Retired: {{ $analyticsRetired }}</span>
+                </div>
+                <h6 class="fw-bold mt-4 mb-2">Assignment Overview</h6>
+                <div class="d-flex justify-content-between small border-bottom py-2"><span>Assigned</span><strong>{{ $analyticsAssigned }}</strong></div>
+                <div class="d-flex justify-content-between small py-2"><span>Available</span><strong>{{ $analyticsAvailable }}</strong></div>
+            </div>
+        </div>
+    </section>
 
     <!-- Quick Access -->
     <section class="content-card">

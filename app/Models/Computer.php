@@ -20,6 +20,7 @@ class Computer extends Model
         'mac_address',
         'status',
         'remarks',
+        'purchase_date', 'supplier', 'purchase_price', 'warranty_expiration_date', 'invoice_path',
     ];
 
     protected static function booted(): void
@@ -53,4 +54,14 @@ class Computer extends Model
         return $this->assignments()
             ->whereNull('returned_at');
     }
+
+    protected function casts(): array
+    {
+        return [
+            'purchase_date' => 'date',
+            'warranty_expiration_date' => 'date',
+            'purchase_price' => 'decimal:2',
+        ];
+    }
+
 }

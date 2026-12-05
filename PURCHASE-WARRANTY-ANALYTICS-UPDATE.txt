@@ -1,0 +1,38 @@
+# Inventory System – Purchase/Warranty & Analytics Update
+
+This update adds purchase and warranty information for Computers, Printers, and individually tracked equipment, plus a dashboard Equipment Analytics section.
+
+## Apply the update
+
+1. Back up your project folder and database first.
+2. Extract this ZIP into your existing Laravel project folder and allow it to overwrite the included files. The ZIP intentionally does not include `.env`, `vendor`, `node_modules`, or your database.
+3. Open Terminal/PowerShell in the project folder (the folder containing `artisan`).
+4. Run:
+
+```bash
+php artisan migrate
+php artisan storage:link
+php artisan optimize:clear
+```
+
+5. Start the app as usual:
+
+```bash
+php artisan serve
+```
+
+## What's included
+
+- Purchase date, supplier/vendor, purchase price, warranty expiration date, and invoice/receipt attachment fields on all equipment tables.
+- Equipment profile section to view and update those details.
+- Invoice/receipt uploads restricted to PDF, JPG, JPEG, and PNG (maximum 10 MB), stored on Laravel's public disk.
+- Warranty status display: Active, Expiring Soon (within 30 days), Expired, or Not recorded.
+- Dashboard analytics across computers, printers, and other equipment: totals by office, working, under maintenance, assigned, available, and retired summary.
+
+## Notes
+
+- Existing equipment rows are retained; the migration adds nullable columns.
+- Existing purchase information is blank until you enter it.
+- Uploaded invoices are stored under `storage/app/public/equipment-invoices`.
+- If invoice links do not open, confirm `php artisan storage:link` completed successfully.
+- This is a source update, not a database backup. Keep your original database backup safe.

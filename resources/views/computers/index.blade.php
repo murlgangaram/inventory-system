@@ -109,6 +109,7 @@
 <div class="sidebar">
     <h4>Inventory System</h4>
 
+    <a href="{{ route('dashboard') }}">Dashboard</a>
         <a href="{{ route('computers.index') }}" class="active">Equipment Record</a>
     <a href="{{ route('employees.index') }}">Employee Record</a>
 </div>
